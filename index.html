@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="midnight">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Starmap</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root, [data-theme="midnight"] {
+      --bg: #0f0b1e; --surface: #1c1636; --surface2: #241c44;
+      --text: #f4efff; --muted: #b3a7d6; --line: rgba(190, 170, 255, 0.16);
+      --accent: #e8c77a; --accent-ink: #0f0b1e; --hover: #2a2150;
+      --shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.8);
+    }
+    [data-theme="aurora"] {
+      --bg: #06151c; --surface: #0c2430; --surface2: #113244;
+      --text: #e9fbff; --muted: #8fbfcc; --line: rgba(120, 220, 230, 0.16);
+      --accent: #5fe3c4; --accent-ink: #06151c; --hover: #15405a;
+      --shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.7);
+    }
+    [data-theme="ember"] {
+      --bg: #1a0c0a; --surface: #2a1512; --surface2: #37201b;
+      --text: #fff1ea; --muted: #d4a797; --line: rgba(255, 170, 140, 0.16);
+      --accent: #ff8a5b; --accent-ink: #1a0c0a; --hover: #442620;
+      --shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.7);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(900px 500px at 90% -10%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 60%),
+        radial-gradient(700px 400px at -10% 110%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 60%),
+        var(--bg);
+      padding: clamp(16px, 4vw, 40px);
+      transition: background-color 0.4s, color 0.4s;
+    }
+
+    .wrap { max-width: 900px; margin: 0 auto; }
+
+    header { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; padding-bottom: 20px; border-bottom: 1px solid var(--line); }
+    .brand { font-family: 'Fraunces', Georgia, serif; font-weight: 600; font-size: clamp(2.2rem, 6vw, 3.2rem); letter-spacing: -0.03em; line-height: 1; }
+    .brand span { color: var(--accent); font-style: italic; }
+    .tagline { color: var(--muted); font-size: 0.95rem; margin-top: 8px; }
+
+    .theme-picker { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; color: var(--muted); }
+    select {
+      font: inherit; font-size: 0.95rem; padding: 9px 10px;
+      background: var(--surface); color: var(--text);
+      border: 1px solid var(--line); border-radius: 10px;
+    }
+
+    .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 24px 0 18px; }
+    .tabs button, .btn {
+      font: inherit; font-size: 0.92rem; font-weight: 500;
+      padding: 9px 16px; border-radius: 999px;
+      background: transparent; color: var(--text);
+      border: 1px solid var(--line); cursor: pointer;
+    }
+    .tabs button:hover, .btn:hover { background: var(--hover); }
+    .tabs button[aria-selected="true"], .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+    .inputs { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+    .inputs[hidden] { display: none; }
+    .inputs input { font: inherit; font-size: 0.95rem; padding: 9px 10px; min-width: 240px; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 10px; }
+    .inputs input::placeholder { color: var(--muted); }
+    .inputs label { display: grid; gap: 6px; font-size: 0.85rem; color: var(--muted); }
+    .person-title { font-family: 'Fraunces', Georgia, serif; font-size: 1.05rem; width: 100%; margin-top: 8px; }
+
+    .error { color: var(--accent); font-size: 0.95rem; margin-top: 12px; min-height: 1.2em; }
+
+    #result {
+      margin-top: 22px; padding: clamp(22px, 4vw, 40px);
+      border-radius: 24px; background: var(--surface);
+      border: 1px solid var(--line); box-shadow: var(--shadow); min-height: 220px;
+    }
+    #result.empty { display: grid; place-items: center; text-align: center; color: var(--muted); }
+
+    .hero {
+      position: relative; overflow: hidden; border-radius: 20px;
+      padding: clamp(22px, 4vw, 34px);
+      background: radial-gradient(600px 260px at 100% 0%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%), var(--surface2);
+      border: 1px solid var(--line);
+    }
+    .glyph { font-size: 3.4rem; line-height: 1; color: var(--accent); }
+    .title { font-family: 'Fraunces', Georgia, serif; font-weight: 600; font-size: clamp(1.8rem, 4vw, 2.5rem); line-height: 1.1; margin-top: 10px; }
+    .sub { color: var(--muted); font-size: 0.95rem; margin-top: 6px; }
+
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+    .badge { font-size: 0.78rem; letter-spacing: 0.05em; text-transform: uppercase; font-weight: 600; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+    .badge.gold { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, transparent); }
+
+    .lede { font-size: 1.05rem; line-height: 1.7; margin-top: 18px; max-width: 62ch; }
+
+    .section { margin-top: 26px; padding-top: 20px; border-top: 1px solid var(--line); }
+    .section h3 { font-family: 'Fraunces', Georgia, serif; font-weight: 600; font-size: 1.2rem; margin-bottom: 12px; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .card { background: var(--surface2); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; }
+    .card b { display: block; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
+    .card p { font-size: 0.96rem; line-height: 1.55; }
+
+    .score-row { display: flex; gap: 18px; flex-wrap: wrap; align-items: flex-end; margin-top: 20px; }
+    .score { font-family: 'Fraunces', Georgia, serif; font-size: 2.6rem; font-weight: 600; color: var(--accent); line-height: 1; }
+    .score-block { flex: 1; min-width: 200px; }
+    .meter { height: 10px; border-radius: 999px; background: var(--surface2); overflow: hidden; border: 1px solid var(--line); }
+    .meter span { display: block; height: 100%; width: 0; background: var(--accent); transition: width 1s cubic-bezier(0.2, 0.9, 0.3, 1); }
+    .score-label { font-size: 0.85rem; color: var(--muted); margin-top: 6px; }
+
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
+    .toast { font-size: 0.9rem; color: var(--muted); min-height: 1.2em; margin-top: 10px; }
+    .note { font-size: 0.85rem; color: var(--muted); margin-top: 22px; line-height: 1.6; }
+
+    .word-grid { display: grid; gap: 6px; margin: 20px 0 6px; justify-items: center; }
+    .word-row { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+    .tile {
+      width: clamp(24px, 6vw, 38px); height: clamp(28px, 7vw, 42px);
+      display: grid; place-items: center; font-weight: 600;
+      border-radius: 8px; border: 1px solid var(--line); background: var(--surface2);
+    }
+    .tile.correct { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+    .tile.present { border-color: var(--accent); color: var(--accent); }
+    .tile.absent { opacity: 0.55; }
+    .word-form { display: flex; gap: 8px; justify-content: center; margin-top: 14px; flex-wrap: wrap; }
+    .word-form input {
+      font: inherit; text-transform: uppercase; letter-spacing: 0.15em; text-align: center;
+      width: 220px; padding: 10px; background: var(--surface); color: var(--text);
+      border: 1px solid var(--line); border-radius: 10px;
+    }
+    .word-form input::placeholder { text-transform: none; letter-spacing: normal; color: var(--muted); }
+
+    .bar-row { display: grid; grid-template-columns: 70px 1fr 28px; gap: 12px; align-items: center; margin-bottom: 10px; font-size: 0.95rem; }
+    .bar-row .meter span { transition: width 0.9s cubic-bezier(0.2, 0.9, 0.3, 1); }
+
+    #stars { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+
+    .hero .glyph { animation: float 3.5s ease-in-out infinite; }
+    @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+
+    .game-top { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+    .clue { font-family: 'Fraunces', Georgia, serif; font-size: clamp(1.3rem, 3vw, 1.7rem); line-height: 1.3; margin-top: 16px; text-align: center; }
+    .options { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 18px; }
+    .opt {
+      font: inherit; font-size: 1rem; padding: 14px; border-radius: 14px;
+      background: var(--surface2); color: var(--text); border: 1px solid var(--line);
+      cursor: pointer; transition: transform 0.15s, background-color 0.2s, border-color 0.2s;
+    }
+    .opt:hover:not(:disabled) { transform: translateY(-2px); background: var(--hover); }
+    .opt:disabled { cursor: default; }
+    .opt.right { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+    .opt.wrong { border-color: #ff6b6b; }
+    .pulse { animation: pulse 0.5s ease; }
+    .shake { animation: shake 0.4s ease; }
+    @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.06); } 100% { transform: scale(1); } }
+    @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+
+    .spark {
+      position: fixed; width: 8px; height: 8px; border-radius: 50%;
+      pointer-events: none; z-index: 5;
+      animation: sparkFly 0.9s ease-out forwards;
+    }
+    @keyframes sparkFly {
+      from { transform: translate(0, 0); opacity: 1; }
+      to { transform: translate(var(--dx), var(--dy)); opacity: 0; }
+    }
+
+    footer { margin-top: 30px; font-size: 0.85rem; color: var(--muted); text-align: center; }
+
+    .fade { animation: fade 0.45s ease; }
+    @keyframes fade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+    @media (max-width: 640px) { .grid-2 { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <canvas id="stars" aria-hidden="true"></canvas>
+  <div class="wrap">
+    <header>
+      <div>
+        <div class="brand">Star<span>map</span></div>
+        <div class="tagline">Your sign, your date, and how two signs meet.</div>
+      </div>
+      <label class="theme-picker">
+        Theme
+        <select id="themeSelect" aria-label="Theme">
+          <option value="midnight">Midnight</option>
+          <option value="aurora">Aurora</option>
+          <option value="ember">Ember</option>
+        </select>
+      </label>
+    </header>
+
+    <div class="tabs" role="tablist" aria-label="Mode">
+      <button role="tab" id="tab-single" aria-selected="true" type="button">Solo</button>
+      <button role="tab" id="tab-couple" aria-selected="false" type="button">Duo</button>
+      <button role="tab" id="tab-game" aria-selected="false" type="button">Find my sign</button>
+      <button role="tab" id="tab-word" aria-selected="false" type="button">Word guess</button>
+    </div>
+
+    <div class="inputs">
+      <label>Your name
+        <input id="nameA" type="text" maxlength="24" placeholder="Your name" autocomplete="off">
+      </label>
+      <label>Your meaning
+        <input id="meaningA" type="text" maxlength="60" placeholder="What your name means to you" autocomplete="off">
+      </label>
+    </div>
+
+    <div class="inputs" id="inputsA">
+      <label>Birth month
+        <select id="monthA" aria-label="Birth month, person one"></select>
+      </label>
+      <label>Birth day
+        <select id="dayA" aria-label="Birth day, person one"></select>
+      </label>
+    </div>
+
+    <div class="inputs" id="inputsB" hidden>
+      <div class="person-title">Second person</div>
+      <label>Their name
+        <input id="nameB" type="text" maxlength="24" placeholder="Their name" autocomplete="off">
+      </label>
+      <label>Birth month
+        <select id="monthB" aria-label="Birth month, person two"></select>
+      </label>
+      <label>Birth day
+        <select id="dayB" aria-label="Birth day, person two"></select>
+      </label>
+    </div>
+
+    <p class="error" id="error" role="alert"></p>
+
+    <section id="result" class="empty" aria-live="polite"><p>Choose a birth month and day.</p></section>
+
+    <footer>
+      Created by <strong>Merk</strong><br>
+      For fun. Nothing you enter is stored or sent anywhere.
+    </footer>
+  </div>
+
+  <script>
+    const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+    const DAYS_IN_MONTH = [31,29,31,30,31,30,31,31,30,31,30,31];
+
+    // Western (tropical) signs with their approximate date ranges.
+    const SIGNS = [
+      { name: "Capricorn",   glyph: "♑", from: [12, 22], to: [1, 19],  element: "Earth", modality: "Cardinal", ruler: "Saturn",
+        traits: "Disciplined and ambitious. Builds steadily, values reliability, and has a dry, quiet sense of humor." },
+      { name: "Aquarius",    glyph: "♒", from: [1, 20],  to: [2, 18],  element: "Air",   modality: "Fixed",    ruler: "Uranus",
+        traits: "Independent and inventive. Thinks about the big picture, values originality, and marches to their own beat." },
+      { name: "Pisces",      glyph: "♓", from: [2, 19],  to: [3, 20],  element: "Water", modality: "Mutable",  ruler: "Neptune",
+        traits: "Compassionate and imaginative. Deeply intuitive, sensitive to beauty, and generous with empathy." },
+      { name: "Aries",       glyph: "♈", from: [3, 21],  to: [4, 19],  element: "Fire",  modality: "Cardinal", ruler: "Mars",
+        traits: "Bold and direct. Quick to start, energized by challenge, and honest about what they want." },
+      { name: "Taurus",      glyph: "♉", from: [4, 20],  to: [5, 20],  element: "Earth", modality: "Fixed",    ruler: "Venus",
+        traits: "Steady and sensual. Loves comfort, loyalty, and good things made to last. Patient once committed." },
+      { name: "Gemini",      glyph: "♊", from: [5, 21],  to: [6, 20],  element: "Air",   modality: "Mutable",  ruler: "Mercury",
+        traits: "Curious and quick-witted. Loves conversation, variety, and learning something new every day." },
+      { name: "Cancer",      glyph: "♋", from: [6, 21],  to: [7, 22],  element: "Water", modality: "Cardinal", ruler: "Moon",
+        traits: "Nurturing and protective. Deeply attached to home and loved ones, guided by feeling and memory." },
+      { name: "Leo",         glyph: "♌", from: [7, 23],  to: [8, 22],  element: "Fire",  modality: "Fixed",    ruler: "Sun",
+        traits: "Warm and confident. Generous, expressive, and happiest when creating or celebrating with others." },
+      { name: "Virgo",       glyph: "♍", from: [8, 23],  to: [9, 22],  element: "Earth", modality: "Mutable",  ruler: "Mercury",
+        traits: "Thoughtful and precise. Notices details, values usefulness, and helps others improve." },
+      { name: "Libra",       glyph: "♎", from: [9, 23],  to: [10, 22], element: "Air",   modality: "Cardinal", ruler: "Venus",
+        traits: "Diplomatic and charming. Seeks balance and fairness, and loves beauty, harmony, and partnership." },
+      { name: "Scorpio",     glyph: "♏", from: [10, 23], to: [11, 21], element: "Water", modality: "Fixed",    ruler: "Pluto",
+        traits: "Intense and perceptive. Deeply loyal, private, and drawn to what lies beneath the surface." },
+      { name: "Sagittarius", glyph: "♐", from: [11, 22], to: [12, 21], element: "Fire",  modality: "Mutable",  ruler: "Jupiter",
+        traits: "Optimistic and adventurous. Loves travel, big ideas, honesty, and a wide view of the world." }
+    ];
+
+    // Birth-month details. Flowers, stones, and folk moon names are traditional lists.
+    // The month spirit lines are short, playful descriptions, not scientific claims.
+    const MONTH_INFO = [
+      { season: "Winter", folkMoon: "Wolf Moon", flower: "Carnation", flowerMeaning: "Love and fascination", stone: "Garnet", stoneMeaning: "Traditionally linked with friendship and protection", color: "Deep red", spirit: "A fresh start that rewards patience and quiet focus." },
+      { season: "Winter", folkMoon: "Snow Moon", flower: "Violet", flowerMeaning: "Faithfulness and modesty", stone: "Amethyst", stoneMeaning: "Traditionally linked with calm and clear thinking", color: "Purple", spirit: "Cozy, reflective, and devoted to the people you love." },
+      { season: "Spring", folkMoon: "Worm Moon", flower: "Daffodil", flowerMeaning: "New beginnings and renewal", stone: "Aquamarine", stoneMeaning: "Traditionally linked with courage and serenity", color: "Sea green", spirit: "Thaw, growth, and the first signs of change." },
+      { season: "Spring", folkMoon: "Pink Moon", flower: "Daisy", flowerMeaning: "Innocence and cheerfulness", stone: "Diamond", stoneMeaning: "Traditionally linked with strength and clarity", color: "Clear white", spirit: "Bright, hopeful, and ready to try something new." },
+      { season: "Spring", folkMoon: "Flower Moon", flower: "Lily of the valley", flowerMeaning: "Return of happiness", stone: "Emerald", stoneMeaning: "Traditionally linked with growth and renewal", color: "Emerald green", spirit: "Full bloom, sunshine, and a sense of abundance." },
+      { season: "Summer", folkMoon: "Strawberry Moon", flower: "Rose", flowerMeaning: "Love and beauty", stone: "Pearl", stoneMeaning: "Traditionally linked with purity and grace", color: "Soft pink", spirit: "Long light evenings and generous hearts." },
+      { season: "Summer", folkMoon: "Buck Moon", flower: "Larkspur", flowerMeaning: "Lightness and an open heart", stone: "Ruby", stoneMeaning: "Traditionally linked with passion and vitality", color: "Bright red", spirit: "Bold energy, long days, and adventure." },
+      { season: "Summer", folkMoon: "Sturgeon Moon", flower: "Gladiolus", flowerMeaning: "Strength of character", stone: "Peridot", stoneMeaning: "Traditionally linked with light and good fortune", color: "Lime green", spirit: "Confident, warm, and ready to lead." },
+      { season: "Autumn", folkMoon: "Harvest Moon", flower: "Aster", flowerMeaning: "Wisdom and patience", stone: "Sapphire", stoneMeaning: "Traditionally linked with wisdom and loyalty", color: "Royal blue", spirit: "Reflective, grounded, and gathering what you have grown." },
+      { season: "Autumn", folkMoon: "Hunter's Moon", flower: "Marigold", flowerMeaning: "Passion and creativity", stone: "Opal", stoneMeaning: "Traditionally linked with imagination and inspiration", color: "Burnt orange", spirit: "Mysterious, colorful, and full of contrast." },
+      { season: "Autumn", folkMoon: "Beaver Moon", flower: "Chrysanthemum", flowerMeaning: "Joy and longevity", stone: "Topaz", stoneMeaning: "Traditionally linked with warmth and success", color: "Golden amber", spirit: "Cozy, thoughtful, and ready for slower evenings." },
+      { season: "Winter", folkMoon: "Cold Moon", flower: "Holly", flowerMeaning: "Foresight and domestic happiness", stone: "Turquoise", stoneMeaning: "Traditionally linked with protection and good fortune", color: "Teal", spirit: "Festive, warm, and full of traditions to share." }
+    ];
+
+    // Compatibility: element pairs and modality pairs. Simple, fun, and labeled as such.
+    const ELEMENT_BOND = {
+      "Fire-Air": 90, "Air-Fire": 90, "Earth-Water": 90, "Water-Earth": 90,
+      "Fire-Fire": 80, "Air-Air": 80, "Earth-Earth": 80, "Water-Water": 80,
+      "Fire-Earth": 55, "Earth-Fire": 55, "Air-Water": 55, "Water-Air": 55
+    };
+    const MODALITY_BONUS = { "Cardinal-Cardinal": 0, "Fixed-Fixed": 0, "Mutable-Mutable": 0 };
+
+    function signFor(month, day) {
+      const value = month * 100 + day;
+      for (const s of SIGNS) {
+        const from = s.from[0] * 100 + s.from[1];
+        const to = s.to[0] * 100 + s.to[1];
+        if (from <= to ? (value >= from && value <= to) : (value >= from || value <= to)) return s;
+      }
+      return SIGNS[0];
+    }
+
+    function compatibility(a, b) {
+      const element = ELEMENT_BOND[`${a.element}-${b.element}`] ?? 60;
+      // Same modality is a small shared pace; different modalities add a little variety.
+      const modality = a.modality === b.modality ? 75 : 70;
+      const overall = Math.round(element * 0.6 + modality * 0.4);
+      return { element, modality, overall };
+    }
+
+    function birthdayInfo(month, day) {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      let next = new Date(today.getFullYear(), month - 1, day);
+      if (next < today) next = new Date(today.getFullYear() + 1, month - 1, day);
+      const days = Math.round((next - today) / 86400000);
+      return {
+        days,
+        weekday: next.toLocaleDateString('en-US', { weekday: 'long' }),
+        dateText: next.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
+      };
+    }
+
+    const $ = (id) => document.getElementById(id);
+    const resultEl = $('result'), errorEl = $('error'), inputsB = $('inputsB');
+    const tabs = { single: $('tab-single'), couple: $('tab-couple'), game: $('tab-game'), word: $('tab-word') };
+    const inputsA = $('inputsA');
+    let mode = 'single';
+
+    function fillSelects() {
+      MONTHS.forEach((m, i) => { $('monthA').add(new Option(m, i + 1)); $('monthB').add(new Option(m, i + 1)); });
+      for (let d = 1; d <= 31; d++) { $('dayA').add(new Option(d, d)); $('dayB').add(new Option(d, d)); }
+    }
+    fillSelects();
+
+    $('themeSelect').addEventListener('change', (e) => document.documentElement.setAttribute('data-theme', e.target.value));
+    Object.entries(tabs).forEach(([k, el]) => el.addEventListener('click', () => setMode(k)));
+    ['monthA', 'dayA', 'monthB', 'dayB'].forEach((id) => $(id).addEventListener('change', update));
+
+    function setMode(which) {
+      mode = which;
+      tabs.single.setAttribute('aria-selected', String(which === 'single'));
+      tabs.couple.setAttribute('aria-selected', String(which === 'couple'));
+      tabs.game.setAttribute('aria-selected', String(which === 'game'));
+      tabs.word.setAttribute('aria-selected', String(which === 'word'));
+      inputsA.hidden = which === 'game' || which === 'word';
+      inputsB.hidden = which !== 'couple';
+      update();
+    }
+
+    function readDate(mId, dId) {
+      const month = parseInt($(mId).value, 10);
+      const day = parseInt($(dId).value, 10);
+      if (day > DAYS_IN_MONTH[month - 1]) {
+        errorEl.textContent = `${MONTHS[month - 1]} has ${DAYS_IN_MONTH[month - 1]} days.`;
+        return null;
+      }
+      return { month, day };
+    }
+
+    function update() {
+      errorEl.textContent = '';
+      if (mode === 'game') return startGame();
+      if (mode === 'word') return startWord();
+      const a = readDate('monthA', 'dayA');
+      if (!a) return;
+      if (mode === 'single') return renderSingle(a);
+      const b = readDate('monthB', 'dayB');
+      if (!b) return;
+      renderDuo(a, b);
+    }
+
+    function card(label, text) {
+      return `<div class="card"><b>${label}</b><p>${text}</p></div>`;
+    }
+
+    function renderSingle(d) {
+      const s = signFor(d.month, d.day);
+      const bd = birthdayInfo(d.month, d.day);
+      resultEl.className = 'fade';
+      resultEl.innerHTML = `
+        <div class="hero">
+          <div class="glyph" aria-hidden="true">${s.glyph}</div>
+          <div class="title">${s.name}</div>
+          <div class="sub">${nm('nameA') ? `${nm('nameA')} · ` : ''}Born ${MONTHS[d.month - 1]} ${d.day}</div>
+          <div class="badges">
+            <span class="badge gold">${s.element}</span>
+            <span class="badge">${s.modality}</span>
+            <span class="badge">Ruled by ${s.ruler}</span>
+          </div>
+        </div>
+
+        <p class="lede">${s.traits}</p>
+
+        <div class="section">
+          <h3>Your details</h3>
+          <div class="grid-2">
+            ${card('Element', `${s.element}. ${s.element === 'Fire' ? 'Energy, passion, and action.' : s.element === 'Earth' ? 'Stability, practicality, and senses.' : s.element === 'Air' ? 'Ideas, communication, and connection.' : 'Emotion, intuition, and depth.'}`)}
+            ${card('Modality', `${s.modality}. ${s.modality === 'Cardinal' ? 'Starts things and leads change.' : s.modality === 'Fixed' ? 'Sustains and sees things through.' : 'Adapts and blends with change.'}`)}
+            ${card('Ruling planet', s.ruler)}
+            ${card('Next birthday', `${bd.dateText}, a ${bd.weekday}. ${bd.days === 0 ? 'Today is your birthday!' : `${bd.days} days away.`}`)}
+          </div>
+        </div>
+
+        <div class="section">
+          <h3>${MONTHS[d.month - 1]}, month by month</h3>
+          <div class="grid-2">
+            ${card('Birth flower', `${MONTH_INFO[d.month - 1].flower}: ${MONTH_INFO[d.month - 1].flowerMeaning}.`)}
+            ${card('Birthstone', `${MONTH_INFO[d.month - 1].stone}. ${MONTH_INFO[d.month - 1].stoneMeaning}.`)}
+            ${card('Season', MONTH_INFO[d.month - 1].season)}
+            ${card('Folk full moon', MONTH_INFO[d.month - 1].folkMoon)}
+            ${card('Month color', MONTH_INFO[d.month - 1].color)}
+            ${card('Month spirit', MONTH_INFO[d.month - 1].spirit)}
+          </div>
+        </div>
+
+        <p class="note">Sign dates are approximate and can shift by a day from year to year. Birth flowers, birthstones, and folk moon names are traditional lists, not scientific facts.</p>
+
+        <div class="actions"><button class="btn primary" type="button" id="copyBtn">Copy my sign</button></div>
+        <p class="toast" id="toast" role="status"></p>`;
+
+      $('copyBtn').addEventListener('click', () => copy(`My sign is ${s.name} (${MONTHS[d.month - 1]} ${d.day}).`, 'Copied.'));
+    }
+
+    function renderDuo(a, b) {
+      const A = signFor(a.month, a.day), B = signFor(b.month, b.day);
+      const c = compatibility(A, B);
+      const verdict = c.overall >= 85 ? "A natural pairing. Your energies flow easily together." :
+                      c.overall >= 75 ? "A good match with room to grow. Your differences keep things interesting." :
+                      "A challenging pairing. Expect friction, and reward yourselves for working through it.";
+
+      resultEl.className = 'fade';
+      resultEl.innerHTML = `
+        <div class="hero">
+          <div class="glyph" aria-hidden="true">${A.glyph} ${B.glyph}</div>
+          <div class="title">${A.name} & ${B.name}</div>
+          <div class="sub">${nm('nameA') || 'Person one'} &amp; ${nm('nameB') || 'Person two'} · ${MONTHS[a.month - 1]} ${a.day} and ${MONTHS[b.month - 1]} ${b.day}</div>
+        </div>
+
+        <div class="score-row">
+          <div class="score" id="scoreNum">0%</div>
+          <div class="score-block">
+            <div class="meter" role="meter" aria-label="Overall match" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${c.overall}"><span id="meterFill"></span></div>
+            <div class="score-label">Overall match</div>
+          </div>
+        </div>
+
+        <p class="lede">${verdict}</p>
+
+        <div class="section">
+          <h3>Breakdown</h3>
+          <div class="grid-2">
+            ${card('Element match', `${c.element}%. ${A.element} and ${B.element}.`)}
+            ${card('Modality match', `${c.modality}%. ${A.modality} and ${B.modality}.`)}
+          </div>
+        </div>
+
+        <div class="section">
+          <h3>Each of you</h3>
+          <div class="grid-2">
+            ${card(A.name, A.traits)}
+            ${card(B.name, B.traits)}
+          </div>
+        </div>
+
+        <div class="section">
+          <h3>Your months together</h3>
+          <div class="grid-2">
+            ${card(`${MONTHS[a.month - 1]} · flower`, `${MONTH_INFO[a.month - 1].flower}: ${MONTH_INFO[a.month - 1].flowerMeaning}.`)}
+            ${card(`${MONTHS[b.month - 1]} · flower`, `${MONTH_INFO[b.month - 1].flower}: ${MONTH_INFO[b.month - 1].flowerMeaning}.`)}
+            ${card(`${MONTHS[a.month - 1]} · stone`, `${MONTH_INFO[a.month - 1].stone}. ${MONTH_INFO[a.month - 1].stoneMeaning}.`)}
+            ${card(`${MONTHS[b.month - 1]} · stone`, `${MONTH_INFO[b.month - 1].stone}. ${MONTH_INFO[b.month - 1].stoneMeaning}.`)}
+            ${card(`${MONTHS[a.month - 1]} · spirit`, MONTH_INFO[a.month - 1].spirit)}
+            ${card(`${MONTHS[b.month - 1]} · spirit`, MONTH_INFO[b.month - 1].spirit)}
+          </div>
+        </div>
+
+        <p class="note">A fun, simplified check based on element and modality. Not a scientific or precise match. Birth flowers and stones are traditional lists.</p>
+
+        <div class="actions"><button class="btn primary" type="button" id="copyBtn">Copy result</button></div>
+        <p class="toast" id="toast" role="status"></p>`;
+
+      requestAnimationFrame(() => { $('meterFill').style.width = c.overall + '%'; });
+      animateNumber($('scoreNum'), c.overall);
+      $('copyBtn').addEventListener('click', () => copy(`${A.name} & ${B.name}: ${c.overall}% match. ${verdict}`, 'Copied.'));
+    }
+
+    function animateNumber(el, target) {
+      const start = performance.now();
+      const tick = (now) => {
+        const t = Math.min((now - start) / 900, 1);
+        el.textContent = Math.round(target * (1 - Math.pow(1 - t, 3))) + '%';
+        if (t < 1) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }
+
+    // ---- Guess the sign game ----
+    // Clue: a ruler plus an element. Each pair matches exactly one sign.
+    const game = { score: 0, streak: 0, best: 0, answer: null, options: [], locked: false };
+
+    function shuffle(arr) {
+      return arr.map((v) => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
+    }
+
+    function newRound() {
+      const answer = SIGNS[Math.floor(Math.random() * SIGNS.length)];
+      const others = shuffle(SIGNS.filter((s) => s !== answer)).slice(0, 3);
+      game.answer = answer;
+      game.options = shuffle([answer, ...others]);
+      game.locked = false;
+      renderGame();
+    }
+
+    function startGame() {
+      startQuiz();
+    }
+
+    function renderGame() {
+      const s = game.answer;
+      resultEl.className = 'fade';
+      resultEl.innerHTML = `
+        <div class="hero">
+          <div class="game-top">
+            <span class="badge gold" id="gScore">Score ${game.score}</span>
+            <span class="badge" id="gStreak">Streak ${game.streak}</span>
+            <span class="badge" id="gBest">Best ${game.best}</span>
+          </div>
+          <p class="clue">Ruled by <strong>${s.ruler}</strong> and made of <strong>${s.element}</strong>. Which sign is it?</p>
+        </div>
+        <div class="options" role="group" aria-label="Choose a sign">
+          ${game.options.map((o, i) => `<button class="opt" type="button" data-i="${i}">${o.glyph} ${o.name}</button>`).join('')}
+        </div>
+        <div class="actions"><button class="btn primary" type="button" id="nextBtn" disabled>Next question</button></div>
+        <p class="toast" id="gameMsg" role="status"></p>`;
+
+      resultEl.querySelectorAll('.opt').forEach((b) => b.addEventListener('click', () => answer(b)));
+      $('nextBtn').addEventListener('click', newRound);
+    }
+
+    function answer(btn) {
+      if (game.locked) return;
+      game.locked = true;
+      const s = game.answer;
+      const correct = game.options[+btn.dataset.i] === s;
+
+      resultEl.querySelectorAll('.opt').forEach((b) => {
+        b.disabled = true;
+        if (game.options[+b.dataset.i] === s) b.classList.add('right');
+      });
+
+      if (correct) {
+        game.score++;
+        game.streak++;
+        game.best = Math.max(game.best, game.streak);
+        btn.classList.add('pulse');
+        burst();
+        $('gameMsg').textContent = `Correct! It is ${s.name}.`;
+      } else {
+        game.streak = 0;
+        btn.classList.add('shake', 'wrong');
+        $('gameMsg').textContent = `Not quite. It was ${s.name}.`;
+      }
+
+      $('gScore').textContent = `Score ${game.score}`;
+      $('gStreak').textContent = `Streak ${game.streak}`;
+      $('gBest').textContent = `Best ${game.best}`;
+      $('nextBtn').disabled = false;
+    }
+
+    function burst() {
+      const colors = ['#e8c77a', '#ffffff', '#b58cff', '#ff8a5b', '#5fe3c4'];
+      for (let i = 0; i < 28; i++) {
+        const p = document.createElement('span');
+        p.className = 'spark';
+        p.style.left = '50%';
+        p.style.top = '40%';
+        p.style.background = colors[i % colors.length];
+        p.style.setProperty('--dx', (Math.random() - 0.5) * 320 + 'px');
+        p.style.setProperty('--dy', (Math.random() - 0.8) * 280 + 'px');
+        document.body.appendChild(p);
+        setTimeout(() => p.remove(), 1000);
+      }
+    }
+
+    // ---- Find my sign: a character quiz about you ----
+    // Each answer carries an element and a style (modality). The most common of each decides your sign.
+    const QUIZ = [
+      { q: "Your ideal weekend?", opts: [
+        { t: "Hiking outdoors", el: "Earth", mod: "Fixed" },
+        { t: "Partying with friends", el: "Fire", mod: "Cardinal" },
+        { t: "Reading and long talks", el: "Air", mod: "Mutable" },
+        { t: "A cozy night in", el: "Water", mod: "Fixed" } ] },
+      { q: "When a problem comes up, you usually…", opts: [
+        { t: "Take charge right away", el: "Fire", mod: "Cardinal" },
+        { t: "Make a careful plan", el: "Earth", mod: "Fixed" },
+        { t: "Talk it through with others", el: "Air", mod: "Mutable" },
+        { t: "Trust your gut", el: "Water", mod: "Mutable" } ] },
+      { q: "Friends would describe you as…", opts: [
+        { t: "Reliable and grounded", el: "Earth", mod: "Fixed" },
+        { t: "Energetic and bold", el: "Fire", mod: "Cardinal" },
+        { t: "Curious and witty", el: "Air", mod: "Mutable" },
+        { t: "Caring and intuitive", el: "Water", mod: "Fixed" } ] },
+      { q: "How do you handle change?", opts: [
+        { t: "I start it myself", el: "Fire", mod: "Cardinal" },
+        { t: "I hold steady and stick with it", el: "Earth", mod: "Fixed" },
+        { t: "I adapt as I go", el: "Air", mod: "Mutable" },
+        { t: "I feel my way through it", el: "Water", mod: "Mutable" } ] },
+      { q: "Pick a color that feels like you.", opts: [
+        { t: "Red", el: "Fire", mod: "Cardinal" },
+        { t: "Green", el: "Earth", mod: "Fixed" },
+        { t: "Yellow", el: "Air", mod: "Mutable" },
+        { t: "Deep blue", el: "Water", mod: "Fixed" } ] },
+      { q: "In a group, you usually…", opts: [
+        { t: "Lead the way", el: "Fire", mod: "Cardinal" },
+        { t: "Keep everyone steady", el: "Earth", mod: "Fixed" },
+        { t: "Connect different people", el: "Air", mod: "Mutable" },
+        { t: "Support people quietly", el: "Water", mod: "Mutable" } ] }
+    ];
+
+    const ELEMENTS = ["Fire", "Earth", "Air", "Water"];
+    const STYLES = ["Cardinal", "Fixed", "Mutable"];
+    const STYLE_TEXT = {
+      Cardinal: "You start things and lead change.",
+      Fixed: "You hold steady and see things through.",
+      Mutable: "You adapt, blend, and go with the flow."
+    };
+    const ELEMENT_TEXT = {
+      Fire: "Energy, passion, and action.",
+      Earth: "Stability, practicality, and the senses.",
+      Air: "Ideas, communication, and connection.",
+      Water: "Emotion, intuition, and depth."
+    };
+
+    const quiz = { i: 0, picks: [] };
+
+    function startQuiz() {
+      quiz.i = 0;
+      quiz.picks = [];
+      renderQuestion();
+    }
+
+    function renderQuestion() {
+      const item = QUIZ[quiz.i];
+      resultEl.className = 'fade';
+      resultEl.innerHTML = `
+        <div class="hero">
+          <div class="game-top"><span class="badge gold">Question ${quiz.i + 1} of ${QUIZ.length}</span></div>
+          <p class="clue">${item.q}</p>
+        </div>
+        <div class="options" role="group" aria-label="Answers">
+          ${item.opts.map((o, i) => `<button class="opt" type="button" data-i="${i}">${o.t}</button>`).join('')}
+        </div>`;
+      resultEl.querySelectorAll('.opt').forEach((b) => b.addEventListener('click', () => {
+        b.classList.add('pulse');
+        resultEl.querySelectorAll('.opt').forEach((x) => x.disabled = true);
+        setTimeout(() => pick(+b.dataset.i), 220);
+      }));
+    }
+
+    function pick(i) {
+      quiz.picks.push(QUIZ[quiz.i].opts[i]);
+      quiz.i++;
+      if (quiz.i < QUIZ.length) renderQuestion();
+      else renderQuizResult();
+    }
+
+    // Most common value wins; ties go to the first one listed.
+    function topOf(list, key, values) {
+      const counts = Object.fromEntries(values.map((v) => [v, 0]));
+      list.forEach((p) => counts[p[key]]++);
+      return values.reduce((best, v) => (counts[v] > counts[best] ? v : best), values[0]);
+    }
+
+    function renderQuizResult() {
+      const counts = Object.fromEntries(ELEMENTS.map((e) => [e, 0]));
+      quiz.picks.forEach((p) => counts[p.el]++);
+      const el = topOf(quiz.picks, 'el', ELEMENTS);
+      const mod = topOf(quiz.picks, 'mod', STYLES);
+      const s = SIGNS.find((x) => x.element === el && x.modality === mod);
+
+      resultEl.className = 'fade';
+      resultEl.innerHTML = `
+        <div class="hero">
+          <div class="glyph" aria-hidden="true">${s.glyph}</div>
+          <div class="title">${nm('nameA') ? `${nm('nameA')}, you are ` : 'You are '}${s.name}</div>
+          <div class="sub">Your character reading, based on your answers</div>
+          <div class="badges">
+            <span class="badge gold">${s.element}</span>
+            <span class="badge">${s.modality}</span>
+            <span class="badge">Ruled by ${s.ruler}</span>
+          </div>
+        </div>
+
+        <p class="lede">${s.traits}</p>
+
+        <div class="section">
+          <h3>Your element mix</h3>
+          ${ELEMENTS.map((e) => `
+            <div class="bar-row">
+              <span>${e}</span>
+              <div class="meter"><span data-w="${Math.round((counts[e] / quiz.picks.length) * 100)}"></span></div>
+              <span>${counts[e]}</span>
+            </div>`).join('')}
+        </div>
+
+        <div class="section">
+          <h3>What it means for you</h3>
+          <div class="grid-2">
+            ${card(`${s.element} energy`, ELEMENT_TEXT[s.element])}
+            ${card(`${s.modality} style`, STYLE_TEXT[s.modality])}
+          </div>
+        </div>
+
+        <div class="actions">
+          <button class="btn primary" type="button" id="copyBtn">Copy my sign</button>
+          <button class="btn" type="button" id="retakeBtn">Take it again</button>
+        </div>
+        <p class="toast" id="toast" role="status"></p>`;
+
+      requestAnimationFrame(() => {
+        resultEl.querySelectorAll('.bar-row .meter span').forEach((b) => b.style.width = b.dataset.w + '%');
+      });
+      burst();
+      $('copyBtn').addEventListener('click', () => copy(`I'm ${s.name}: ${s.traits}`, 'Copied.'));
+      $('retakeBtn').addEventListener('click', startQuiz);
+    }
+
+    // Twinkling star field behind the page. Stops moving when reduced motion is on.
+    (function starField() {
+      const c = document.getElementById('stars');
+      const g = c.getContext('2d');
+      const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      let w, h, pts = [];
+
+      function resize() {
+        w = c.width = innerWidth;
+        h = c.height = innerHeight;
+        pts = Array.from({ length: 120 }, () => ({
+          x: Math.random() * w, y: Math.random() * h,
+          r: Math.random() * 1.4 + 0.2,
+          s: Math.random() * 0.02 + 0.005,
+          p: Math.random() * 6
+        }));
+      }
+
+      function draw(t) {
+        g.clearRect(0, 0, w, h);
+        const color = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#ffffff';
+        g.fillStyle = color;
+        for (const p of pts) {
+          g.globalAlpha = 0.35 + 0.65 * Math.abs(Math.sin(t * p.s + p.p));
+          g.beginPath();
+          g.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          g.fill();
+        }
+        g.globalAlpha = 1;
+        if (!still) requestAnimationFrame(draw);
+      }
+
+      resize();
+      addEventListener('resize', resize);
+      requestAnimationFrame(draw);
+    })();
+
+    async function copy(text, msg) {
+      const toast = $('toast');
+      try {
+        await navigator.clipboard.writeText(text);
+        toast.textContent = msg;
+      } catch {
+        toast.textContent = 'Could not copy. Select the text instead.';
+      }
+    }
+
+    // ---- Word guess: sign names, birthstones, and birth flowers ----
+    // Each word comes with a hint from the page's own data.
+    const WORD_BANK = [
+      ...SIGNS.map((s) => ({ w: s.name.toUpperCase(), hint: `Zodiac sign · ${s.element} · ruled by ${s.ruler}` })),
+      ...MONTH_INFO.map((m) => ({ w: m.stone.toUpperCase(), hint: `Birthstone · ${m.stoneMeaning}` })),
+      ...MONTH_INFO.map((m) => ({ w: m.flower.toUpperCase(), hint: `Birth flower · ${m.flowerMeaning}` }))
+    ].filter((x) => /^[A-Z]+$/.test(x.w));
+
+    const MAX_TRIES = 6;
+    const word = { target: null, rows: [], over: false, wins: 0, played: 0 };
+
+    // Two-pass scoring so repeated letters are handled correctly.
+    function scoreGuess(guess, target) {
+      const res = Array(target.length).fill('absent');
+      const left = {};
+      for (let i = 0; i < target.length; i++) {
+        if (guess[i] === target[i]) res[i] = 'correct';
+        else left[target[i]] = (left[target[i]] || 0) + 1;
+      }
+      for (let i = 0; i < target.length; i++) {
+        if (res[i] !== 'correct' && left[guess[i]] > 0) {
+          res[i] = 'present';
+          left[guess[i]]--;
+        }
+      }
+      return res;
+    }
+
+    // The game is built from the user's own name and meaning, so a new round starts when either changes.
+    function wordKey() {
+      return $('nameA').value.trim() + '|' + $('meaningA').value.trim();
+    }
+
+    function startWord() {
+      if (!word.target || word.over || wordKey() !== word.key) newWord();
+      else renderWord();
+    }
+
+    function newWord() {
+      word.key = wordKey();
+      const letters = $('nameA').value.trim().toUpperCase().replace(/[^A-Z]/g, '');
+      if (!letters) {
+        word.target = null;
+        resultEl.className = 'fade';
+        resultEl.innerHTML = `
+          <div class="hero">
+            <p class="clue">Type your name above to play.</p>
+            <p class="sub">Add what your name means to you. Friends guess your name from that meaning.</p>
+          </div>`;
+        return;
+      }
+      const meaning = $('meaningA').value.trim().replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      word.target = { w: letters, hint: meaning || 'Your name, with no meaning added yet' };
+      word.rows = [];
+      word.over = false;
+      renderWord();
+    }
+
+    function renderWord() {
+      const L = word.target.w.length;
+      resultEl.className = 'fade';
+      resultEl.innerHTML = `
+        <div class="hero">
+          <div class="game-top">
+            <span class="badge gold">Wins ${word.wins}</span>
+            <span class="badge">Played ${word.played}</span>
+          </div>
+          <p class="clue">Guess the word</p>
+          <p class="sub">${word.target.hint}</p>
+        </div>
+        <div class="word-grid" id="wGrid" aria-live="off"></div>
+        <form class="word-form" id="wForm" autocomplete="off">
+          <input id="wInput" type="text" maxlength="${L}" placeholder="${L} letters" aria-label="Your guess" ${word.over ? 'disabled' : ''}>
+          <button class="btn primary" type="submit" ${word.over ? 'disabled' : ''}>Guess</button>
+        </form>
+        <p class="toast" id="wMsg" role="status">${word.over ? '' : `${MAX_TRIES - word.rows.length} guesses left.`}</p>
+        <div class="actions"><button class="btn" id="wNew" type="button">New word</button></div>`;
+
+      drawGrid();
+      $('wForm').addEventListener('submit', submitWord);
+      $('wNew').addEventListener('click', newWord);
+    }
+
+    function drawGrid() {
+      const L = word.target.w.length;
+      const grid = $('wGrid');
+      let html = '';
+      for (let r = 0; r < MAX_TRIES; r++) {
+        const row = word.rows[r];
+        html += '<div class="word-row">';
+        for (let c = 0; c < L; c++) {
+          if (row) html += `<div class="tile ${row.res[c]}">${row.g[c]}</div>`;
+          else html += '<div class="tile"></div>';
+        }
+        html += '</div>';
+      }
+      grid.innerHTML = html;
+    }
+
+    function submitWord(e) {
+      e.preventDefault();
+      if (word.over) return;
+      const L = word.target.w.length;
+      const guess = $('wInput').value.trim().toUpperCase().replace(/[^A-Z]/g, '');
+      if (guess.length !== L) {
+        $('wMsg').textContent = `Use exactly ${L} letters.`;
+        return;
+      }
+
+      word.rows.push({ g: guess, res: scoreGuess(guess, word.target.w) });
+      const won = guess === word.target.w;
+      const out = !won && word.rows.length >= MAX_TRIES;
+
+      if (won || out) {
+        word.over = true;
+        word.played++;
+        if (won) word.wins++;
+      }
+
+      drawGrid();
+      $('wInput').value = '';
+
+      if (won) {
+        burst();
+        $('wMsg').textContent = 'You got it!';
+      } else if (out) {
+        $('wMsg').textContent = `The word was ${word.target.w}.`;
+      } else {
+        $('wMsg').textContent = `${MAX_TRIES - word.rows.length} guesses left.`;
+      }
+
+      if (word.over) {
+        $('wInput').disabled = true;
+        e.target.querySelector('button[type="submit"]').disabled = true;
+        // Update the score badges shown on the card.
+        const badges = resultEl.querySelectorAll('.game-top .badge');
+        badges[0].textContent = `Wins ${word.wins}`;
+        badges[1].textContent = `Played ${word.played}`;
+      } else {
+        $('wInput').focus();
+      }
+    }
+
+    // Reads a name field and escapes it so typed text is shown as plain text.
+    function nm(id) {
+      const v = $(id).value.trim();
+      return v.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    // Refresh the result when a name changes, but not during the quiz (it would restart).
+    ['nameA', 'meaningA', 'nameB'].forEach((id) => $(id).addEventListener('input', () => {
+      if (mode !== 'game') update();
+    }));
+
+    $('monthA').value = 4;
+    $('dayA').value = 15;
+    update();
+  </script>
+</body>
+</html>
